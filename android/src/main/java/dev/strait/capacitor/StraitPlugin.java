@@ -90,8 +90,14 @@ public class StraitPlugin extends Plugin {
         }
         Context ctx = getContext().getApplicationContext();
         SharedPreferences prefs = prefs(ctx);
+        boolean ask = Boolean.TRUE.equals(call.getBoolean("waitForConsent", false));
         KeyValueStore storage = new KeyValueStore() {
-            @Override public String get(String k) { return prefs.getString(k, null); }
+            // GAP-9 waitForConsent: no answer stored (or unreadable) reads as "0", so the SDK runs exactly as off
+            // until setEnabled stores "1" or "0". Nothing is written for it.
+            @Override public String get(String k) {
+                if (ask && ENABLED_KEY.equals(k)) return enabledAnswer(prefs, "0");
+                return prefs.getString(k, null);
+            }
             @Override public void set(String k, String v) { prefs.edit().putString(k, v).apply(); }
         };
         Intent launch = getActivity() != null ? getActivity().getIntent() : null;
@@ -157,8 +163,19 @@ public class StraitPlugin extends Plugin {
     @PluginMethod
     public synchronized void isEnabled(PluginCall call) {
         JSObject r = new JSObject();
-        r.put("enabled", client != null ? client.isEnabled() : !"0".equals(prefs(getContext()).getString(ENABLED_KEY, null)));
+        boolean ask = Boolean.TRUE.equals(call.getBoolean("waitForConsent", false));
+        r.put("enabled", client != null ? client.isEnabled() : !"0".equals(enabledAnswer(prefs(getContext()), ask ? "0" : null)));
         call.resolve(r);
+    }
+
+    /** The stored opt-out answer ("1" / "0"), or `none` when absent or unreadable. */
+    private static String enabledAnswer(SharedPreferences prefs, String none) {
+        try {
+            String v = prefs.getString(ENABLED_KEY, null);
+            return v != null ? v : none;
+        } catch (RuntimeException e) {
+            return none;
+        }
     }
 
     private static SharedPreferences prefs(Context ctx) {

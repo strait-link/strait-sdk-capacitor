@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `waitForConsent: true` in `createStrait` (ADR 0002 amendment, 12 Dec 2026): until the app calls `setEnabled`,
+  Strait is off as after `setEnabled(false)` (nothing reported or queued, no tap id kept, `isEnabled()` false), and
+  a switch that can't be read also counts as off. `setEnabled(true)` stores the yes and runs the skipped first-launch
+  check; `setEnabled(false)` stores the no. A stored answer always wins over the option. Works with the current
+  native pins (Android v0.10.7, StraitSDK 0.11.7). Without the option nothing changes.
+
 ## 0.4.7 (10 Nov 2026)
 
 - Re-pins Android `strait-sdk-android` v0.10.7 and iOS `StraitSDK` 0.11.7: `setUserId` lower-cases an email the same
