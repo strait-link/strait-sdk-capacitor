@@ -121,6 +121,24 @@ Debug, release and Play App Signing keys each have their own fingerprint."
 If your app asks for consent first (for example under India's DPDP Act or a GDPR consent flow in the EU), call `await strait.setEnabled(false)` until the person agrees: Strait then sends no open reports or events, does no install matching, and deletes reports waiting on the device (and the install tap behind the day 1 / 7 / 30 "came back" notes, which then never resume). The choice is kept across launches on the phone; `setEnabled(true)` turns it back on (default: on) and `isEnabled()` reads it. It works before `start()`, so a first-launch consent screen can call it first; `setEnabled(true)` then runs the deferred check.
 Links that carry their own destination still open your screens. A Strait short link is looked up through the engine's `/v1/lookup`, which records nothing (no tap, no open, no tap id), so it still opens the right screen; only if that lookup fails (offline) does it come back `matched: false, reason: 'disabled'`. Whether you need consent, and for what, is a question for your own legal advice.
 
+### Ask first (DPDP / GDPR)
+
+Pass `waitForConsent: true` to `createStrait`. Until the person answers, Strait is off, exactly as after
+`setEnabled(false)`: nothing reported or queued, no tap id kept, and `isEnabled()` is false. The first-launch
+check waits too, so it still finds the install's deferred link once they agree. Their answer is kept on the
+phone and always wins over the option.
+
+```ts
+const strait = createStrait({ publishableKey: 'st_pub_live_…', endpoint: 'https://acme.strait.link', waitForConsent: true });
+await strait.start(); // sends nothing until the person agrees
+
+// in your consent screen:
+await strait.setEnabled(true);  // agreed: stored, the first-launch check runs now
+await strait.setEnabled(false); // refused: stored, nothing is sent
+```
+
+Without the option (or with `false`) nothing changes: Strait is on until `setEnabled(false)`.
+
 ## Platform features
 
 | Feature | Status | Notes |
@@ -149,7 +167,7 @@ Links that carry their own destination still open your screens. A Strait short l
 | `pendingOpenReports()` / `flushOpenReports()` | Open reports saved while offline (sent again on start and resume). After a 429/5xx the queue waits (15 s up to 1 h, at least the server's `Retry-After`) before sending again. |
 | `deviceClass()` | `phone` or `tablet` (iPad / 600 dp and up), as sent with open reports. |
 | `openStoreSheet(url, options?)` | The app store inside your app for one of your links (another app to install), deep link kept through the install. Options: `androidPackage`, `listing`, `inline`, `appStoreId`, `providerToken`, `customProductPageId`, `style`. Resolves `{ opened, method, clickId, linkId, referrer, reason }`. |
-| `setEnabled(enabled)` / `isEnabled()` | Opt-out switch for consent flows (see above). Kept on the phone; works before `start()`. |
+| `setEnabled(enabled)` / `isEnabled()` | Opt-out switch for consent flows (see above). Kept on the phone; works before `start()`. With `waitForConsent: true`, off until answered. |
 | `doctor()` | Setup check for debug builds (key, endpoint, this app listed in your link domain's files, Android signing certificate). Resolves `{ ok, findings }`. |
 | `stop()` | Stops delivering events to this object. |
 

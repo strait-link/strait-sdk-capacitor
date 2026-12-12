@@ -155,6 +155,34 @@ describe('createStrait (Capacitor)', () => {
     expect(order).toEqual(['setEnabled', 'start']);
   });
 
+  // GAP-9 (ADR 0002 amendment, 12 Dec 2026): the native side reads an absent (or unreadable) answer as off.
+  it('waitForConsent: true is handed to the native start and isEnabled; unreachable native = off', async () => {
+    const { native } = fakeNative();
+    const s = createStrait({ ...config, waitForConsent: true }, native);
+    await s.start();
+    expect(native.start).toHaveBeenCalledWith({
+      publishableKey: 'st_pub_live_abc', endpoint: 'https://strait-dev.strait.link', linkHosts: [], waitForConsent: true,
+    });
+    await s.isEnabled();
+    expect(native.isEnabled).toHaveBeenLastCalledWith({ waitForConsent: true });
+    await s.setEnabled(true);
+    expect(native.setEnabled).toHaveBeenLastCalledWith({ enabled: true });
+    const boom = vi.fn(async () => { throw new Error('"Strait" plugin is not implemented on web'); });
+    const off = createStrait({ ...config, waitForConsent: true }, fakeNative({ isEnabled: boom }).native);
+    await expect(off.isEnabled()).resolves.toBe(false); // can't read = off, with the option
+  });
+
+  it('waitForConsent absent or false: native calls exactly as before', async () => {
+    for (const waitForConsent of [undefined, false]) {
+      const { native } = fakeNative();
+      const s = createStrait({ ...config, waitForConsent }, native);
+      await s.start();
+      expect(native.start).toHaveBeenCalledWith({ publishableKey: 'st_pub_live_abc', endpoint: 'https://strait-dev.strait.link', linkHosts: [] });
+      await s.isEnabled();
+      expect(native.isEnabled).toHaveBeenLastCalledWith();
+    }
+  });
+
   it('checkDeferred, pendingOpenReports and deviceClass return the native values', async () => {
     const { native } = fakeNative();
     const s = createStrait(config, native);

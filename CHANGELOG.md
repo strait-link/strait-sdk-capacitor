@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `waitForConsent: true` in `createStrait` (ADR 0002 amendment, 12 Dec 2026): until the app calls `setEnabled`,
+  Strait is off as after `setEnabled(false)` (nothing reported or queued, no tap id kept, `isEnabled()` false), and
+  a switch that can't be read also counts as off. `setEnabled(true)` stores the yes and runs the skipped first-launch
+  check; `setEnabled(false)` stores the no. A stored answer always wins over the option. Works with the current
+  native pins (Android v0.10.7, StraitSDK 0.11.7). Without the option nothing changes.
 - "Came back" notes (contract B28, shared-spec ADR 0012) arrive with the next native pins (the Android and iOS SDK
   releases after 0.10.7 / 0.11.7, merged, not released): at most three notes per install (day 1, 7, 30) with the
   install's tap id, nothing while switched off. No plugin code change. **Not released yet:** waits for the privacy

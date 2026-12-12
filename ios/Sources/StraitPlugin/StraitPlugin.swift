@@ -60,7 +60,8 @@ public class StraitPlugin: CAPPlugin, CAPBridgedPlugin {
                 return
             }
             let hosts = (call.getArray("linkHosts") as? [String]) ?? []
-            let l = StraitLinks(StraitLinksConfig(publishableKey: key, endpoint: endpoint, linkHosts: hosts, sdkVersion: Self.sdkVersion))
+            let storage = ConsentStorage(ask: call.getBool("waitForConsent") ?? false)
+            let l = StraitLinks(StraitLinksConfig(publishableKey: key, endpoint: endpoint, linkHosts: hosts, storage: storage, sdkVersion: Self.sdkVersion))
             links = l
             if let on = pendingEnabled { l.setEnabled(on) } // before anything is sent
             pendingEnabled = nil
@@ -104,7 +105,8 @@ public class StraitPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func isEnabled(_ call: CAPPluginCall) {
         DispatchQueue.main.async { [self] in
-            call.resolve(["enabled": links?.isEnabled ?? (UserDefaultsStorage().getItem(StraitLinks.enabledKey) != "0")])
+            let ask = call.getBool("waitForConsent") ?? false
+            call.resolve(["enabled": links?.isEnabled ?? (ConsentStorage(ask: ask).getItem(StraitLinks.enabledKey) != "0")])
         }
     }
 
@@ -217,4 +219,16 @@ public class StraitPlugin: CAPPlugin, CAPBridgedPlugin {
         if let v = s.rawUrl { o["rawUrl"] = v }
         return o
     }
+}
+
+/// StraitLinks' default storage (UserDefaults). GAP-9 waitForConsent: no answer stored reads as "0", so StraitSDK
+/// runs exactly as off until setEnabled stores "1" or "0". Nothing is written for it.
+struct ConsentStorage: StraitStorage {
+    let ask: Bool
+    private let base = UserDefaultsStorage()
+    func getItem(_ key: String) -> String? {
+        let v = base.getItem(key)
+        return ask && key == StraitLinks.enabledKey ? v ?? "0" : v
+    }
+    func setItem(_ key: String, _ value: String) { base.setItem(key, value) }
 }
