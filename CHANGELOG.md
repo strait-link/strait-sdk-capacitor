@@ -7,6 +7,10 @@
   a switch that can't be read also counts as off. `setEnabled(true)` stores the yes and runs the skipped first-launch
   check; `setEnabled(false)` stores the no. A stored answer always wins over the option. Works with the current
   native pins (Android v0.10.7, StraitSDK 0.11.7). Without the option nothing changes.
+- "Came back" notes (contract B28, shared-spec ADR 0012) arrive with the next native pins (the Android and iOS SDK
+  releases after 0.10.7 / 0.11.7, merged, not released): at most three notes per install (day 1, 7, 30) with the
+  install's tap id, nothing while switched off. No plugin code change. **Not released yet:** waits for the privacy
+  wording OK; release = re-pin the two native SDKs.
 
 ## 0.4.7 (10 Nov 2026)
 
