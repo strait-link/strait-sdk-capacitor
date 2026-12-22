@@ -10,7 +10,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", from: "8.0.0"),
-        .package(url: "https://github.com/strait-link/strait-sdk-swift.git", from: "0.11.7"), // + setUserId v16 email lower-case (B27, shared-spec ADR 0011) (StraitSDK 0.11.7)
+        .package(url: "https://github.com/strait-link/strait-sdk-swift.git", from: "0.11.9"), // + "came back" notes (B28, shared-spec ADR 0012) (StraitSDK 0.11.9)
     ],
     targets: [
         .target(

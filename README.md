@@ -181,11 +181,11 @@ The plugin is a thin layer. All link logic (resolving short links, the once-per-
 check, open reports and their retry queue, app-state labels) runs in the native SDKs, which share
 golden test vectors with the Strait engine:
 
-- **Android:** `strait-sdk-android` **v0.10.7** from JitPack (the version is pinned in `android/build.gradle`). The plugin adds JitPack to your Gradle
+- **Android:** `strait-sdk-android` **v0.10.8** from JitPack (the version is pinned in `android/build.gradle`). The plugin adds JitPack to your Gradle
   repositories, limited to the `com.github.strait-link` group, so nothing else is ever fetched from
   it. It reads the Play Install Referrer (`com.android.installreferrer:installreferrer:2.2`), the launch
   intent and `onNewIntent`, and keeps state in SharedPreferences (`strait`).
-- **iOS:** `StraitSDK` **0.11.7+** through Swift Package Manager (pinned in `Package.swift`). Links come from Capacitor's
+- **iOS:** `StraitSDK` **0.11.9+** through Swift Package Manager (pinned in `Package.swift`). Links come from Capacitor's
   `capacitorOpenURL` / `capacitorOpenUniversalLink` notifications; state lives in `UserDefaults`.
 
 **Reinstalls (contract B6a):** Android Auto Backup and restored iPhones bring the "deferred check
@@ -197,7 +197,7 @@ gets its deferred link and is counted. An app update is never a new install. No 
 version (Android `versionName`, iOS `CFBundleShortVersionString`) and `capacitor/<plugin version>` as the SDK
 version, so Dashboard and the taps export show which build sent it. No app code needed.
 
-**"Came back" notes (contract B28, from the native SDK releases after Android 0.10.7 / StraitSDK 0.11.7; not released yet):**
+**"Came back" notes (contract B28, from plugin 0.4.8: Android v0.10.8 / StraitSDK 0.11.9):**
 so the dashboard can show whether the people a campaign brought came back (D1 / D7 / D30), the native SDKs send at
 most three tiny notes per install, ever, on day 1, 7 and 30 after the install, carrying only the install's tap id (no
 device id, no user id, no URL). Nothing while switched off; `setEnabled(false)` deletes the stored install tap. No app code needed.
