@@ -1,16 +1,24 @@
 # Changelog
 
-## Unreleased
+## 0.4.8 (22 Dec 2026)
 
+- Re-pins Android `strait-sdk-android` v0.10.8 and iOS `StraitSDK` 0.11.9 (`from:`), the native releases with
+  "came back" notes (contract B28, shared-spec ADR 0012): at most three notes per install (day 1, 7, 30) with the
+  install's tap id, nothing while switched off; `setEnabled(false)` deletes the stored install tap. No plugin code
+  change for it.
 - `waitForConsent: true` in `createStrait` (ADR 0002 amendment, 12 Dec 2026): until the app calls `setEnabled`,
   Strait is off as after `setEnabled(false)` (nothing reported or queued, no tap id kept, `isEnabled()` false), and
   a switch that can't be read also counts as off. `setEnabled(true)` stores the yes and runs the skipped first-launch
-  check; `setEnabled(false)` stores the no. A stored answer always wins over the option. Works with the current
-  native pins (Android v0.10.7, StraitSDK 0.11.7). Without the option nothing changes.
-- "Came back" notes (contract B28, shared-spec ADR 0012) arrive with the next native pins (the Android and iOS SDK
-  releases after 0.10.7 / 0.11.7, merged, not released): at most three notes per install (day 1, 7, 30) with the
-  install's tap id, nothing while switched off. No plugin code change. **Not released yet:** waits for the privacy
-  wording OK; release = re-pin the two native SDKs.
+  check; `setEnabled(false)` stores the no. A stored answer always wins over the option. Without the option nothing
+  changes.
+- Docs: iPhone install matching is live (proven on a real iPhone 13, iOS 26.1, 22 Dec 2026) and stays off by
+  default until the workspace owner switches it on. The README and AGENTS.md no longer call it opt-in or say the
+  real-iPhone run is pending.
+- Not in the plugin yet: `screenShown` (B29) and an `onUpdateRequired` hook for the "please update the app" gate
+  (J15). Android stays on v0.10.8, below the gate, so a link is never held back without a way to tell your web code.
+  On iOS, Swift Package Manager may resolve StraitSDK 0.11.10 or later (`from:`); there, only when the workspace sets
+  a minimum iPhone app version, a link that needs a newer app shows StraitSDK's own App Store sheet instead of
+  reaching `onLink`.
 
 ## 0.4.7 (10 Nov 2026)
 

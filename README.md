@@ -44,7 +44,7 @@ npx @straitlink/cli doctor --host <your-handle>.strait.link --android <your.pack
 ## Quick start (60 seconds)
 
 You need: a Capacitor 8 app with `android/` and/or `ios/` added, and from
-**Dashboard → Get started** your publishable key (`st_pub_live_…`) and link domain
+**your developer page** your publishable key (`st_pub_live_…`) and link domain
 (`https://<your-handle>.strait.link`).
 
 Android builds of a Capacitor 8 app need JDK 21 (Capacitor's own requirement; with JDK 17 the
@@ -88,7 +88,7 @@ strait.start();
 
 - iOS, Xcode → App target → Signing & Capabilities → **+ Associated Domains** →
   `applinks:<your-handle>.strait.link`.
-- In **Dashboard → Settings → App**: your Android package name + signing SHA-256, and your
+- In **step 2 of your developer page**: your Android package name + signing SHA-256, and your
   Apple Team ID + bundle ID. Strait then serves `assetlinks.json` and the
   `apple-app-site-association` file for you.
 
@@ -145,12 +145,12 @@ Without the option (or with `false`) nothing changes: Strait is on until `setEna
 |---|---|---|
 | Android: direct links and deferred links | ● Live | Deferred = exact match through the Play Install Referrer (read for you). |
 | iPhone links (Universal Links, custom schemes) | ● Live | Through Capacitor's AppDelegate / SceneDelegate proxy: no extra code. |
-| iPhone: install matching (deferred links) | Opt-in | Your choice in Dashboard → Settings → iPhone installs, read at runtime. See the [iOS SDK](https://github.com/strait-link/strait-sdk-swift#iphone-you-choose-the-deferred-link-method). |
+| iPhone: install matching (deferred links) | ● Live, off by default | Proven on a real iPhone with the Swift SDK (iPhone 13, iOS 26.1, 22 Dec 2026). Off until the workspace owner switches it on in your developer page → Health, read at runtime. [iPhone status](https://straitlink.in/iphone-status/). See the [iOS SDK](https://github.com/strait-link/strait-sdk-swift#iphone-you-choose-the-deferred-link-method). |
 | iOS with CocoaPods | – Not yet | Swift Package Manager only (the Capacitor 8 default for new apps). |
 | Web | – | Every call resolves a safe default; use [`@straitlink/web`](https://www.npmjs.com/package/@straitlink/web) for websites. |
 | Published on npm | ● Live | `npm install @straitlink/capacitor` |
 
-● Live · Opt-in: off until you switch it on · – Not yet. The same words as the
+● Live · – Not yet. The same words as the
 [platform status](https://straitlink.in/platform-status/) page.
 
 ## API
