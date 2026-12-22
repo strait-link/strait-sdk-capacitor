@@ -8,7 +8,7 @@ const ev = (over: Partial<LinkEvent> = {}): LinkEvent => ({
 
 /** A stand-in for the native plugin: records calls and lets the test fire native events. */
 function fakeNative(overrides: Partial<StraitNativePlugin> = {}) {
-  const handlers: Record<string, Array<(d: unknown) => void>> = { link: [], linkStart: [] };
+  const handlers: Record<string, Array<(d: unknown) => void>> = { link: [], linkStart: [], updateRequired: [] };
   const removed: string[] = [];
   const native: StraitNativePlugin = {
     start: vi.fn(async () => {}),
@@ -28,7 +28,7 @@ function fakeNative(overrides: Partial<StraitNativePlugin> = {}) {
     }) as unknown as StraitNativePlugin['addListener'],
     ...overrides,
   };
-  const fire = (name: 'link' | 'linkStart', data: unknown) => handlers[name]!.forEach((h) => h(data));
+  const fire = (name: 'link' | 'linkStart' | 'updateRequired', data: unknown) => handlers[name]!.forEach((h) => h(data));
   return { native, fire, removed, handlers };
 }
 
@@ -181,6 +181,45 @@ describe('createStrait (Capacitor)', () => {
       await s.isEnabled();
       expect(native.isEnabled).toHaveBeenLastCalledWith();
     }
+  });
+
+  // J15 / contract B30: a link this app version is too old for is held back by the native SDK; the app's hook runs.
+  it('onUpdateRequired: native start gets updateHook, every withheld link reaches the hook (https store URLs only)', async () => {
+    const { native, fire, handlers } = fakeNative();
+    const seen: unknown[] = [];
+    const s = createStrait({ ...config, onUpdateRequired: (i) => seen.push(i) }, native);
+    await s.start();
+    expect(native.start).toHaveBeenCalledWith({
+      publishableKey: 'st_pub_live_abc', endpoint: 'https://strait-dev.strait.link', linkHosts: [], updateHook: true,
+    });
+    expect(handlers.updateRequired).toHaveLength(1); // subscribed before start: the launch link's prompt is not missed
+    fire('updateRequired', { appVersion: '3.9', minVersion: '3.10', storeUrl: 'https://play.google.com/store/apps/details?id=x', url: 'https://x.test/p/1' });
+    fire('updateRequired', { appVersion: '3.9', minVersion: '3.10', storeUrl: 'http://evil.test', extra: 1 });
+    expect(seen).toEqual([
+      { appVersion: '3.9', minVersion: '3.10', storeUrl: 'https://play.google.com/store/apps/details?id=x', url: 'https://x.test/p/1' },
+      { appVersion: '3.9', minVersion: '3.10' },
+    ]);
+  });
+
+  it('onUpdateRequired: a throwing hook is contained; without a hook nothing is subscribed and start is as before', async () => {
+    const { native, fire } = fakeNative();
+    createStrait({ ...config, onUpdateRequired: () => { throw new Error('app bug'); } }, native);
+    await Promise.resolve();
+    expect(() => fire('updateRequired', { appVersion: '1', minVersion: '2' })).not.toThrow();
+    const plain = fakeNative();
+    const s = createStrait(config, plain.native);
+    await s.start();
+    expect(plain.handlers.updateRequired).toHaveLength(0);
+    expect(plain.native.start).toHaveBeenCalledWith({ publishableKey: 'st_pub_live_abc', endpoint: 'https://strait-dev.strait.link', linkHosts: [] });
+  });
+
+  it('stop() removes the updateRequired listener too', async () => {
+    const { native, removed } = fakeNative();
+    const s = createStrait({ ...config, onUpdateRequired: () => {} }, native);
+    await Promise.resolve();
+    s.stop();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(removed.sort()).toEqual(['link', 'linkStart', 'updateRequired']);
   });
 
   it('checkDeferred, pendingOpenReports and deviceClass return the native values', async () => {

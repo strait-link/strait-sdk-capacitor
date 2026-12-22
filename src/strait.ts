@@ -94,6 +94,26 @@ export interface CreateStraitConfig {
    * counts as off. The stored answer always wins. Default false: on until `setEnabled(false)`.
    */
   waitForConsent?: boolean;
+  /**
+   * J15 (contract B30): the app is older than the minimum version the workspace set for this OS (your developer
+   * page) for a link it opened. The link is not handed to onLink (the old app would land on the wrong page); this
+   * runs instead, for every such link: show your "please update" screen and open `storeUrl`. Left out = the plugin's
+   * own sheet, once per launch (iOS: StraitSDK's App Store sheet; Android: a dialog with a Google Play button).
+   * The link is kept for a day and reaches onLink on the first start() after the update.
+   */
+  onUpdateRequired?: (info: UpdateRequiredInfo) => void;
+}
+
+/** What `onUpdateRequired` gets (same shape as @straitlink/react-native). */
+export interface UpdateRequiredInfo {
+  /** The running app's version (Android versionName, iOS CFBundleShortVersionString). */
+  appVersion: string;
+  /** The oldest version the workspace accepts for this OS. */
+  minVersion: string;
+  /** Where to update (App Store / Google Play; https only). Android: the app's Play page when the workspace gave none. */
+  storeUrl?: string;
+  /** The link that was not opened. */
+  url?: string;
 }
 
 export interface TrackEventExtra {
@@ -107,7 +127,7 @@ export interface TrackEventExtra {
 
 /** The native side (Android: StraitPlugin.java over strait-sdk-android; iOS: StraitPlugin.swift over StraitSDK). */
 export interface StraitNativePlugin {
-  start(options: { publishableKey: string; endpoint: string; linkHosts: string[]; waitForConsent?: true }): Promise<void>;
+  start(options: { publishableKey: string; endpoint: string; linkHosts: string[]; waitForConsent?: true; updateHook?: true }): Promise<void>;
   checkDeferred(): Promise<LinkEvent>;
   trackEvent(options: { name: string } & TrackEventExtra): Promise<{ accepted: boolean }>;
   pendingOpenReports(): Promise<{ count: number }>;
@@ -120,6 +140,7 @@ export interface StraitNativePlugin {
   setUserId(options: { id: string | null }): Promise<void>;
   addListener(event: 'link', cb: (e: LinkEvent) => void): Promise<PluginListenerHandle>;
   addListener(event: 'linkStart', cb: (s: LinkStart) => void): Promise<PluginListenerHandle>;
+  addListener(event: 'updateRequired', cb: (info: UpdateRequiredInfo) => void): Promise<PluginListenerHandle>;
 }
 
 export interface Strait {
@@ -200,9 +221,21 @@ export function createStrait(config: CreateStraitConfig, native: StraitNativePlu
     }),
     native.addListener('linkStart', (s) => each(startCbs, s)),
   ];
+  const onUpdate = config.onUpdateRequired;
+  if (typeof onUpdate === 'function') {
+    handles.push(
+      native.addListener('updateRequired', (i) => {
+        const info: UpdateRequiredInfo = { appVersion: String(i?.appVersion ?? ''), minVersion: String(i?.minVersion ?? '') };
+        if (typeof i?.storeUrl === 'string' && i.storeUrl.startsWith('https://')) info.storeUrl = i.storeUrl;
+        if (typeof i?.url === 'string' && i.url !== '') info.url = i.url;
+        each(new Set([onUpdate]), info);
+      }),
+    );
+  }
   let started: Promise<void> | undefined;
   /** Sent to the native side only when on, so the calls without it stay as before. */
   const ask = config.waitForConsent === true ? { waitForConsent: true as const } : undefined;
+  const hook = typeof onUpdate === 'function' ? { updateHook: true as const } : undefined;
   const safe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
     try {
       return await fn();
@@ -215,7 +248,7 @@ export function createStrait(config: CreateStraitConfig, native: StraitNativePlu
     start() {
       started ??= safe(async () => {
         await Promise.all(handles);
-        await native.start({ publishableKey: key, endpoint: config.endpoint, linkHosts: config.linkHosts ?? [], ...ask });
+        await native.start({ publishableKey: key, endpoint: config.endpoint, linkHosts: config.linkHosts ?? [], ...ask, ...hook });
       }, undefined);
       return started;
     },

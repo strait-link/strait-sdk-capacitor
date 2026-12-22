@@ -74,13 +74,23 @@ describe('setUserId email lower-case v16 (B27)', () => {
 });
 
 // Contract B28 (shared-spec ADR 0012): "came back" notes live in the native cores from Android v0.10.8 / StraitSDK 0.11.9.
-// Android stays below v0.10.9 (the J15 update gate) until the plugin has an onUpdateRequired hook for web code.
-describe('came-back notes (B28)', () => {
-  it('pins cores with B28 and Android below the J15 gate', () => {
+// Contract B30 / J15 (shared-spec ADR 0014): the update gate lives in Android v0.10.9 / StraitSDK 0.11.10; the plugin
+// pins them since 0.4.9, when the JS onUpdateRequired hook (and the Android default sheet) arrived.
+describe('came-back notes (B28) and the update gate (B30)', () => {
+  it('pins cores with B28 and the J15 update gate', () => {
     const [maj, min, patch] = /straitSdkVersion = 'v(\d+)\.(\d+)\.(\d+)'/.exec(read('android/build.gradle'))!.slice(1).map(Number);
-    expect(maj * 1e6 + min * 1e3 + patch).toBeGreaterThanOrEqual(10_008);
-    expect(maj * 1e6 + min * 1e3 + patch).toBeLessThan(10_009);
+    expect(maj * 1e6 + min * 1e3 + patch).toBeGreaterThanOrEqual(10_009);
     const [smaj, smin, spatch] = /strait-sdk-swift\.git", from: "(\d+)\.(\d+)\.(\d+)"/.exec(read('Package.swift'))!.slice(1).map(Number);
-    expect(smaj * 1e6 + smin * 1e3 + spatch).toBeGreaterThanOrEqual(11_009);
+    expect(smaj * 1e6 + smin * 1e3 + spatch).toBeGreaterThanOrEqual(11_010);
+  });
+
+  it('both native sides set the hook only when JS asked for it, before the client starts, and emit updateRequired', () => {
+    expect(java).toMatch(/getBoolean\("updateHook", false\)/);
+    expect(java).toMatch(/client\.onUpdateRequired\([\s\S]*?\);[\s\S]*client\.start\(initial\)/);
+    expect(java).toContain('notifyListeners("updateRequired"');
+    expect(java).toContain('UpdateSheet.storeUrl(');
+    expect(swift).toMatch(/getBool\("updateHook"\)/);
+    expect(swift).toMatch(/l\.onUpdateRequired[\s\S]*l\.start\(initialURL:/);
+    expect(swift).toContain('notifyListeners("updateRequired"');
   });
 });

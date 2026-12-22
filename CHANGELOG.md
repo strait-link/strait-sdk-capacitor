@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.9 (22 Dec 2026)
+
+- `onUpdateRequired` in `createStrait` (J15, contract B30, ADR 0003): when the workspace sets a minimum app version
+  on the developer page and this build is older, a link is held back from `onLink` and your hook gets
+  `{ appVersion, minVersion, storeUrl?, url? }` for every such link (`storeUrl` https only; Android falls back to the
+  app's Google Play page). Left out, the plugin shows its own sheet once per launch: StraitSDK's App Store sheet on
+  iOS, a dialog with "Update on Google Play" / "Not now" on Android. The link is kept for a day and reaches `onLink`
+  on the first `start()` after the update. Without a minimum set nothing changes.
+- Re-pins Android `strait-sdk-android` v0.10.9 and iOS `StraitSDK` 0.11.10 (`from:`), the native releases with the
+  update gate (B30) and the kept link. The 0.4.8 note "Android stays on v0.10.8, below the gate" no longer applies.
+- `UpdateRequiredInfo` type exported (the same shape as `@straitlink/react-native`).
+
 ## 0.4.8 (22 Dec 2026)
 
 - Re-pins Android `strait-sdk-android` v0.10.8 and iOS `StraitSDK` 0.11.9 (`from:`), the native releases with

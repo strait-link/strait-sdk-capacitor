@@ -1,5 +1,7 @@
 package dev.strait.capacitor;
 
+import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -32,8 +34,10 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import dev.strait.sdk.AppLifecycleState;
+import dev.strait.sdk.AppUpdateInfo;
 import dev.strait.sdk.CoreKt;
 import dev.strait.sdk.DeviceFields;
 import dev.strait.sdk.DoctorFinding;
@@ -46,6 +50,7 @@ import dev.strait.sdk.StoreSheetOptions;
 import dev.strait.sdk.StoreSheetResult;
 import dev.strait.sdk.StraitClient;
 import dev.strait.sdk.StraitConfig;
+import dev.strait.sdk.UpdateSheet;
 import dev.strait.sdk.UrlConnectionTransport;
 import kotlin.Unit;
 
@@ -60,7 +65,7 @@ public class StraitPlugin extends Plugin {
     /** strait-sdk-android's opt-out key in the "strait" preferences: "0" = off, absent = on. */
     private static final String ENABLED_KEY = "strait.enabled";
     /** Sent as sdkVersion instead of the Android SDK's own (contract B25): equals package.json "version" (a test checks it). */
-    static final String SDK_VERSION = "capacitor/0.4.8";
+    static final String SDK_VERSION = "capacitor/0.4.9";
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private StraitClient client;
     /** A link that arrived (onNewIntent) before JS called start(). */
@@ -69,6 +74,8 @@ public class StraitPlugin extends Plugin {
     private Boolean pendingEnabled;
     /** setUserId() before start() (B27): handed to the client at start, after the opt-out switch. Memory only. */
     private String pendingUserId;
+    /** J15 without a JS hook: the plugin's own update dialog, at most once per launch (contract B30). */
+    private final AtomicBoolean updateSheetShown = new AtomicBoolean(false);
 
     @PluginMethod
     public synchronized void start(PluginCall call) {
@@ -91,6 +98,7 @@ public class StraitPlugin extends Plugin {
         Context ctx = getContext().getApplicationContext();
         SharedPreferences prefs = prefs(ctx);
         boolean ask = Boolean.TRUE.equals(call.getBoolean("waitForConsent", false));
+        boolean updateHook = Boolean.TRUE.equals(call.getBoolean("updateHook", false));
         KeyValueStore storage = new KeyValueStore() {
             // GAP-9 waitForConsent: no answer stored (or unreadable) reads as "0", so the SDK runs exactly as off
             // until setEnabled stores "1" or "0". Nothing is written for it.
@@ -124,6 +132,13 @@ public class StraitPlugin extends Plugin {
         pendingUserId = null;
         client.onLinkStart(s -> { notifyListeners("linkStart", toJs(s), true); return Unit.INSTANCE; });
         client.onLink(e -> { notifyListeners("link", toJs(e), true); return Unit.INSTANCE; });
+        // J15 (B30): a link this app is too old for is held back; JS onUpdateRequired gets each one, else our dialog once.
+        String pkg = ctx.getPackageName();
+        client.onUpdateRequired(info -> {
+            if (updateHook) notifyListeners("updateRequired", toJs(info, pkg), true);
+            else if (updateSheetShown.compareAndSet(false, true)) showUpdateSheet(info, pkg);
+            return Unit.INSTANCE;
+        });
         client.onAppState(AppLifecycleState.ACTIVE, System.currentTimeMillis());
 
         String initial = pendingUrl != null ? pendingUrl : launchUrl(launch);
@@ -458,6 +473,43 @@ public class StraitPlugin extends Plugin {
         o.put("ms", e.getMs());
         o.put("at", e.getAt());
         return o;
+    }
+
+    /** The store link for the update sheet: the engine's when https, else this app's Google Play page. */
+    static String updateStoreUrl(AppUpdateInfo info, String pkg) {
+        String s = UpdateSheet.storeUrl(info, pkg);
+        return s.startsWith("https://") ? s : "https://play.google.com/store/apps/details?id=" + pkg;
+    }
+
+    static JSObject toJs(AppUpdateInfo info, String pkg) {
+        JSObject o = new JSObject();
+        o.put("appVersion", info.getAppVersion());
+        o.put("minVersion", info.getMinVersion());
+        o.put("storeUrl", updateStoreUrl(info, pkg));
+        putIf(o, "url", info.getUrl());
+        return o;
+    }
+
+    /** The default J15 sheet (the design book's words from UpdateSheet): Update on Google Play / Not now. */
+    private void showUpdateSheet(AppUpdateInfo info, String pkg) {
+        Activity a = getActivity();
+        if (a == null) return;
+        a.runOnUiThread(() -> {
+            if (a.isFinishing()) return;
+            CharSequence label = a.getApplicationInfo().loadLabel(a.getPackageManager());
+            String store = updateStoreUrl(info, pkg);
+            new AlertDialog.Builder(a)
+                .setTitle(UpdateSheet.TITLE)
+                .setMessage(UpdateSheet.line(label == null ? null : label.toString()))
+                .setPositiveButton(UpdateSheet.UPDATE, (d, w) -> {
+                    try {
+                        a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(store)));
+                    } catch (ActivityNotFoundException ignored) {
+                    }
+                })
+                .setNegativeButton(UpdateSheet.NOT_NOW, null)
+                .show();
+        });
     }
 
     static JSObject toJs(LinkStart s) {

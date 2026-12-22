@@ -26,7 +26,7 @@ public class StraitPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// Sent as `sdkVersion` instead of StraitSDK's own (contract B25): equals package.json "version" (a test checks it).
     /// The app version is StraitSDK's default (`CFBundleShortVersionString`).
-    static let sdkVersion = "capacitor/0.4.8"
+    static let sdkVersion = "capacitor/0.4.9"
 
     private var links: StraitLinks?
     private var subscriptions: [StraitSubscription] = []
@@ -67,6 +67,10 @@ public class StraitPlugin: CAPPlugin, CAPBridgedPlugin {
             pendingEnabled = nil
             if let id = pendingUserId { l.setUserId(id) }
             pendingUserId = nil
+            // J15 (B30): with a JS onUpdateRequired, every held-back link goes to JS; without one, StraitSDK's own sheet.
+            if call.getBool("updateHook") ?? false {
+                l.onUpdateRequired { [weak self] info in self?.notifyListeners("updateRequired", data: Self.js(info), retainUntilConsumed: true) }
+            }
             subscriptions = [
                 l.onLinkStart { [weak self] s in self?.notifyListeners("linkStart", data: Self.js(s), retainUntilConsumed: true) },
                 l.onLink { [weak self] e in self?.notifyListeners("link", data: Self.js(e), retainUntilConsumed: true) },
@@ -211,6 +215,13 @@ public class StraitPlugin: CAPPlugin, CAPBridgedPlugin {
         if let v = e.params { o["params"] = v }
         if let v = e.linkId { o["linkId"] = v }
         if let v = e.referralCode { o["referralCode"] = v }
+        return o
+    }
+
+    static func js(_ i: AppUpdateInfo) -> [String: Any] {
+        var o: [String: Any] = ["appVersion": i.appVersion, "minVersion": i.minVersion]
+        if let v = i.storeUrl { o["storeUrl"] = v }
+        if let v = i.url { o["url"] = v }
         return o
     }
 
