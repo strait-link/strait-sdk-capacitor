@@ -42,3 +42,23 @@ Accepted risk (as in every SDK): a store that can't be read counts as on.
 ## Architecture lens
 No engine or wire change. Open PR #5 (B6a/B13a) also edits the native pins; whoever merges it keeps pins that
 contain `setEnabled` (main commits now, the next tags at release), or the sample builds fail.
+
+## Amendment 12 Dec 2026: waitForConsent
+Problem: with only an opt-out, an app that must ask first has to call `setEnabled(false)` before `start()` on
+every first launch, and one missed call sends the install match before the person answered (DPDP / GDPR,
+ledger GAP-9). Decision: a `createStrait` option `waitForConsent` (default false), same name and rule in every
+Strait SDK.
+- It only matters while no answer is stored (`strait.enabled` absent): the SDK then behaves exactly as off.
+  With the option, a switch that can't be read also counts as off. A stored answer always wins: `'1'` on, `'0'`
+  off. `setEnabled(true)` stores `'1'` and runs the skipped first-launch check, `setEnabled(false)` stores `'0'`.
+- How: JS hands `waitForConsent: true` to the native `start` and `isEnabled` (left out when false, so those
+  calls are unchanged). The native side already gives the SDK its storage (Android: the `strait` preferences
+  wrapper; iOS: `StraitLinksConfig.storage`, which was UserDefaults by default), so with the option that
+  storage reads an absent or unreadable `strait.enabled` as `'0'` and writes nothing. The native SDK's own off
+  path then does the rest (no call, no queue, no tap, first-launch check kept due, re-run on `setEnabled(true)`),
+  so there is still one source of truth and no native re-pin is needed.
+- When the native SDKs ship their own `waitForConsent`, the plugin can pass it through instead (same result).
+- There is no Capacitor web implementation: on the web every call keeps its safe default, and `isEnabled()`
+  returns false with the option (unreadable = off), true without it.
+- Option absent or false: exactly the earlier behaviour (tested).
+Security lens: fails safe. No new data, no wire change, no new dependency.

@@ -72,3 +72,15 @@ describe('setUserId email lower-case v16 (B27)', () => {
     expect(smaj * 1e6 + smin * 1e3 + spatch).toBeGreaterThanOrEqual(11_007);
   });
 });
+
+// Contract B28 (shared-spec ADR 0012): "came back" notes live in the native cores from Android v0.10.8 / StraitSDK 0.11.9.
+// Android stays below v0.10.9 (the J15 update gate) until the plugin has an onUpdateRequired hook for web code.
+describe('came-back notes (B28)', () => {
+  it('pins cores with B28 and Android below the J15 gate', () => {
+    const [maj, min, patch] = /straitSdkVersion = 'v(\d+)\.(\d+)\.(\d+)'/.exec(read('android/build.gradle'))!.slice(1).map(Number);
+    expect(maj * 1e6 + min * 1e3 + patch).toBeGreaterThanOrEqual(10_008);
+    expect(maj * 1e6 + min * 1e3 + patch).toBeLessThan(10_009);
+    const [smaj, smin, spatch] = /strait-sdk-swift\.git", from: "(\d+)\.(\d+)\.(\d+)"/.exec(read('Package.swift'))!.slice(1).map(Number);
+    expect(smaj * 1e6 + smin * 1e3 + spatch).toBeGreaterThanOrEqual(11_009);
+  });
+});

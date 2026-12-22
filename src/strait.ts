@@ -88,6 +88,12 @@ export interface CreateStraitConfig {
   endpoint: string;
   /** Extra hosts that serve your short links (custom domains, old `<x>.page.link`). */
   linkHosts?: string[];
+  /**
+   * Ask first (DPDP / GDPR): until the app calls `setEnabled`, Strait is off (as after `setEnabled(false)`:
+   * nothing reported or queued, no tap id kept, `isEnabled()` false), and a switch that can't be read also
+   * counts as off. The stored answer always wins. Default false: on until `setEnabled(false)`.
+   */
+  waitForConsent?: boolean;
 }
 
 export interface TrackEventExtra {
@@ -101,7 +107,7 @@ export interface TrackEventExtra {
 
 /** The native side (Android: StraitPlugin.java over strait-sdk-android; iOS: StraitPlugin.swift over StraitSDK). */
 export interface StraitNativePlugin {
-  start(options: { publishableKey: string; endpoint: string; linkHosts: string[] }): Promise<void>;
+  start(options: { publishableKey: string; endpoint: string; linkHosts: string[]; waitForConsent?: true }): Promise<void>;
   checkDeferred(): Promise<LinkEvent>;
   trackEvent(options: { name: string } & TrackEventExtra): Promise<{ accepted: boolean }>;
   pendingOpenReports(): Promise<{ count: number }>;
@@ -110,7 +116,7 @@ export interface StraitNativePlugin {
   doctor(): Promise<DoctorReport>;
   openStoreSheet(options: { url: string } & StoreSheetOptions): Promise<StoreSheetResult>;
   setEnabled(options: { enabled: boolean }): Promise<void>;
-  isEnabled(): Promise<{ enabled: boolean }>;
+  isEnabled(options?: { waitForConsent: true }): Promise<{ enabled: boolean }>;
   setUserId(options: { id: string | null }): Promise<void>;
   addListener(event: 'link', cb: (e: LinkEvent) => void): Promise<PluginListenerHandle>;
   addListener(event: 'linkStart', cb: (s: LinkStart) => void): Promise<PluginListenerHandle>;
@@ -153,7 +159,7 @@ export interface Strait {
    * a first-launch check skipped while off runs now. Works before start(): call it first on a consent screen.
    */
   setEnabled(enabled: boolean): Promise<void>;
-  /** The opt-out switch's current value (see setEnabled). True when it can't be read (the default). */
+  /** The opt-out switch's current value (see setEnabled). True when it can't be read (false with `waitForConsent`). */
   isEnabled(): Promise<boolean>;
   /**
    * Your own user id, after your sign-in (contract B27): later trackEvent calls carry it to your app.event
@@ -195,6 +201,8 @@ export function createStrait(config: CreateStraitConfig, native: StraitNativePlu
     native.addListener('linkStart', (s) => each(startCbs, s)),
   ];
   let started: Promise<void> | undefined;
+  /** Sent to the native side only when on, so the calls without it stay as before. */
+  const ask = config.waitForConsent === true ? { waitForConsent: true as const } : undefined;
   const safe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
     try {
       return await fn();
@@ -207,7 +215,7 @@ export function createStrait(config: CreateStraitConfig, native: StraitNativePlu
     start() {
       started ??= safe(async () => {
         await Promise.all(handles);
-        await native.start({ publishableKey: key, endpoint: config.endpoint, linkHosts: config.linkHosts ?? [] });
+        await native.start({ publishableKey: key, endpoint: config.endpoint, linkHosts: config.linkHosts ?? [], ...ask });
       }, undefined);
       return started;
     },
@@ -238,7 +246,7 @@ export function createStrait(config: CreateStraitConfig, native: StraitNativePlu
     openStoreSheet: (url, options = {}) =>
       safe(() => native.openStoreSheet({ url, ...options }), { opened: false, method: 'none', reason: 'unavailable' } as StoreSheetResult),
     setEnabled: (enabled) => safe(() => native.setEnabled({ enabled: enabled === true }), undefined),
-    isEnabled: () => safe(async () => (await native.isEnabled()).enabled !== false, true),
+    isEnabled: () => safe(async () => (await (ask ? native.isEnabled(ask) : native.isEnabled())).enabled !== false, !ask),
     setUserId: (id) => safe(() => native.setUserId({ id: typeof id === 'string' ? id : null }), undefined),
     stop() {
       linkCbs.clear();
