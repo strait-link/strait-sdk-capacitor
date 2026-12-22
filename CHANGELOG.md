@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Docs: iPhone install matching is live (proven on a real iPhone 13, iOS 26.1, 22 Dec 2026) and stays off by
+  default until the workspace owner switches it on. The README and AGENTS.md no longer call it opt-in or say the
+  real-iPhone run is pending. No code change.
 - "Came back" notes (contract B28, shared-spec ADR 0012) arrive with the next native pins (the Android and iOS SDK
   releases after 0.10.7 / 0.11.7, merged, not released): at most three notes per install (day 1, 7, 30) with the
   install's tap id, nothing while switched off. No plugin code change. **Not released yet:** waits for the privacy

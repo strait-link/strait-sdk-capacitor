@@ -127,12 +127,12 @@ Links that carry their own destination still open your screens. A Strait short l
 |---|---|---|
 | Android: direct links and deferred links | ● Live | Deferred = exact match through the Play Install Referrer (read for you). |
 | iPhone links (Universal Links, custom schemes) | ● Live | Through Capacitor's AppDelegate / SceneDelegate proxy: no extra code. |
-| iPhone: install matching (deferred links) | Opt-in | Your choice in your developer page → Health, read at runtime. See the [iOS SDK](https://github.com/strait-link/strait-sdk-swift#iphone-you-choose-the-deferred-link-method). |
+| iPhone: install matching (deferred links) | ● Live, off by default | Proven on a real iPhone with the Swift SDK (iPhone 13, iOS 26.1, 22 Dec 2026). Off until the workspace owner switches it on in your developer page → Health, read at runtime. [iPhone status](https://straitlink.in/iphone-status/). See the [iOS SDK](https://github.com/strait-link/strait-sdk-swift#iphone-you-choose-the-deferred-link-method). |
 | iOS with CocoaPods | – Not yet | Swift Package Manager only (the Capacitor 8 default for new apps). |
 | Web | – | Every call resolves a safe default; use [`@straitlink/web`](https://www.npmjs.com/package/@straitlink/web) for websites. |
 | Published on npm | ● Live | `npm install @straitlink/capacitor` |
 
-● Live · Opt-in: off until you switch it on · – Not yet. The same words as the
+● Live · – Not yet. The same words as the
 [platform status](https://straitlink.in/platform-status/) page.
 
 ## API
