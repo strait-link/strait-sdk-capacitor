@@ -157,7 +157,7 @@ Without the option (or with `false`) nothing changes: Strait is on until `setEna
 
 | Call | What it does |
 |---|---|
-| `createStrait({ publishableKey, endpoint, linkHosts? })` | One client per app. Throws only for a missing or secret key. `linkHosts` adds custom short-link hosts or old `<x>.page.link` hosts. |
+| `createStrait({ publishableKey, endpoint, linkHosts?, waitForConsent?, onUpdateRequired? })` | One client per app. Throws only for a missing or secret key. `linkHosts` adds custom short-link hosts or old `<x>.page.link` hosts. `onUpdateRequired`: see [When the app is too old for a link](#when-the-app-is-too-old-for-a-link). |
 | `start()` | Reads the link that launched the app, listens for new ones, runs the deferred check once per install, sends saved open reports. Call it once, after `onLink`. |
 | `onLink(cb)` | Every link event, including ones from before you subscribed. Returns an unsubscribe. |
 | `onLinkStart(cb)` | A link just arrived and is being resolved: show a loading state. |
@@ -175,17 +175,40 @@ Without the option (or with `false`) nothing changes: Strait is on until `setEna
 appState (closed|background|foreground), matched, reason, rawUrl, url, path, params, linkId, referralCode, ms, at`.
 After `createStrait`, nothing throws: a failure resolves `matched: false` with a `reason`, `false`, `0` or nothing.
 
+### When the app is too old for a link
+
+On your developer page you can set the oldest app version that should open links, per OS (for a link to a screen
+only newer builds have). From plugin 0.4.9 (Android v0.10.9 / StraitSDK 0.11.10), a link that needs a newer app does
+**not** reach `onLink` (the old app would land on the wrong page). Instead:
+
+```ts
+const strait = createStrait({
+  publishableKey: 'st_pub_live_…',
+  endpoint: 'https://<your-handle>.strait.link',
+  onUpdateRequired: ({ appVersion, minVersion, storeUrl, url }) => {
+    showUpdateScreen({ storeUrl }); // your "Update the app to see this" screen; open storeUrl on the button
+  },
+});
+```
+
+`onUpdateRequired` runs for every such link with `{ appVersion, minVersion, storeUrl?, url? }` (`storeUrl` is
+https only; on Android it falls back to your app's Google Play page). Left out, the plugin shows its own sheet once
+per launch: on iOS StraitSDK's App Store sheet, on Android a dialog ("Update the app to see this", "Update on Google
+Play", "Not now"). **Strait keeps the link for a day:** when the person updates and opens the app within 24 hours,
+`start()` hands that link to `onLink` once (contract B30). Nothing is kept while switched off or waiting for consent.
+Without a minimum set on your developer page nothing changes.
+
 ## How it works
 
 The plugin is a thin layer. All link logic (resolving short links, the once-per-install deferred
 check, open reports and their retry queue, app-state labels) runs in the native SDKs, which share
 golden test vectors with the Strait engine:
 
-- **Android:** `strait-sdk-android` **v0.10.8** from JitPack (the version is pinned in `android/build.gradle`). The plugin adds JitPack to your Gradle
+- **Android:** `strait-sdk-android` **v0.10.9** from JitPack (the version is pinned in `android/build.gradle`). The plugin adds JitPack to your Gradle
   repositories, limited to the `com.github.strait-link` group, so nothing else is ever fetched from
   it. It reads the Play Install Referrer (`com.android.installreferrer:installreferrer:2.2`), the launch
   intent and `onNewIntent`, and keeps state in SharedPreferences (`strait`).
-- **iOS:** `StraitSDK` **0.11.9+** through Swift Package Manager (pinned in `Package.swift`). Links come from Capacitor's
+- **iOS:** `StraitSDK` **0.11.10+** through Swift Package Manager (pinned in `Package.swift`). Links come from Capacitor's
   `capacitorOpenURL` / `capacitorOpenUniversalLink` notifications; state lives in `UserDefaults`.
 
 **Reinstalls (contract B6a):** Android Auto Backup and restored iPhones bring the "deferred check

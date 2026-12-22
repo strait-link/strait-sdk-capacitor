@@ -24,4 +24,5 @@ export type {
   StoreSheetResult,
   StraitNativePlugin,
   TrackEventExtra,
+  UpdateRequiredInfo,
 } from './strait.js';
