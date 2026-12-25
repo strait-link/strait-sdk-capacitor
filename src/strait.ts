@@ -232,6 +232,8 @@ export function createStrait(config: CreateStraitConfig, native: StraitNativePlu
       }),
     );
   }
+  // On the web there is no native plugin, so these reject: start() already copes, a client never started must too.
+  for (const h of handles) h.catch(() => {});
   let started: Promise<void> | undefined;
   /** Sent to the native side only when on, so the calls without it stay as before. */
   const ask = config.waitForConsent === true ? { waitForConsent: true as const } : undefined;
