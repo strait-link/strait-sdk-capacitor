@@ -43,6 +43,23 @@ describe('createStrait (Capacitor)', () => {
     expect(handlers.linkStart).toHaveLength(1);
   });
 
+  it('in a plain browser, where there is no native plugin, creating the client leaves no unhandled rejection', async () => {
+    // A plain function: vi.fn() handles the promises it returns, which would hide the rejection.
+    let calls = 0;
+    const missing = async () => { calls += 1; throw new Error('"Strait" plugin is not implemented on web'); };
+    const { native } = fakeNative({ addListener: missing as unknown as StraitNativePlugin['addListener'] });
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      createStrait({ ...config, onUpdateRequired: () => {} }, native);
+      await new Promise((r) => setTimeout(r, 20));
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+    expect(calls).toBe(3);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
   it('start() hands the config to the native SDK once, even when called twice', async () => {
     const { native } = fakeNative();
     const s = createStrait({ ...config, linkHosts: ['go.brand.com'] }, native);

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- In a plain browser (`npm run dev`), creating the client without calling `start()` no longer logs an unhandled
+  `"Strait" plugin is not implemented on web` error. Nothing changes on a phone.
+
 ## 0.4.9 (22 Dec 2026)
 
 - `onUpdateRequired` in `createStrait` (J15, contract B30, ADR 0003): when the workspace sets a minimum app version
